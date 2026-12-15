@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance</title>
+<style>
+ body{font-family:Arial,sans-serif;margin:0;background:#f2f4f7}
+ header{background:#1f6feb;color:#fff;padding:14px;font-size:20px;text-align:center}
+ .wrap{padding:12px}
+ input,select{width:100%;padding:10px;margin:4px 0 10px;border:1px solid #bbb;border-radius:8px;font-size:16px;box-sizing:border-box}
+ .totals{display:flex;gap:8px;margin:10px 0}
+ .box{flex:1;background:#fff;border-radius:10px;padding:10px;text-align:center;font-weight:bold}
+ .p{color:#1a7f37}.a{color:#cf222e}.o{color:#9a6700}
+ .day{background:#fff;border-radius:10px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+ .day small{color:#666;display:block}
+ .tag{padding:4px 10px;border-radius:12px;color:#fff;font-size:14px}
+ .tp{background:#1a7f37}.ta{background:#cf222e}.tn{background:#999}
+ #form{background:#fff;border-radius:12px;padding:12px;margin-top:10px}
+ button{padding:12px;border:0;border-radius:8px;font-size:16px;margin-right:6px;color:#fff}
+ .btnP{background:#1a7f37}.btnA{background:#cf222e}.btnC{background:#666}
+ img{max-width:100%;border-radius:8px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>Attendance</header>
+<div class="wrap">
+ <input type="month" id="month">
+ <div class="totals">
+  <div class="box p">Present<br><span id="tp">0</span></div>
+  <div class="box a">Absent<br><span id="ta">0</span></div>
+  <div class="box o">Overtime hrs<br><span id="to">0</span></div>
+ </div>
+ <div id="list"></div>
+ <div id="form" style="display:none">
+  <h3 id="fdate"></h3>
+  <label>Car owner name</label><input id="owner">
+  <label>Car color</label><input id="color">
+  <label>Work place name</label><input id="place">
+  <label>Work place photo</label><input type="file" id="photo" accept="image/*">
+  <img id="preview" style="display:none">
+  <label>Overtime hours</label><input id="ot" type="number" step="0.5" min="0" value="0">
+  <button class="btnP" onclick="save('Present')">Present</button>
+  <button class="btnA" onclick="save('Absent')">Absent</button>
+  <button class="btnC" onclick="closeForm()">Close</button>
+ </div>
+</div>
+<script>
+var KEY='attendance_data';
+var data=JSON.parse(localStorage.getItem(KEY)||'{}');
+var current=null, photoData='';
+var monthEl=document.getElementById('month');
+var now=new Date();
+monthEl.value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+monthEl.onchange=render;
+
+document.getElementById('photo').onchange=function(e){
+ var f=e.target.files[0]; if(!f)return;
+ var r=new FileReader();
+ r.onload=function(){
+  var img=new Image();
+  img.onload=function(){
+   var c=document.createElement('canvas');
+   var s=Math.min(1,800/img.width);
+   c.width=img.width*s; c.height=img.height*s;
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   photoData=c.toDataURL('image/jpeg',0.7);
+   var p=document.getElementById('preview');
+   p.src=photoData; p.style.display='block';
+  };
+  img.src=r.result;
+ };
+ r.readAsDataURL(f);
+};
+
+function render(){
+ var ym=monthEl.value.split('-');
+ var y=+ym[0], m=+ym[1];
+ var days=new Date(y,m,0).getDate();
+ var list=document.getElementById('list'); list.innerHTML='';
+ var tp=0,ta=0,to=0;
+ for(var d=1;d<=days;d++){
+  var key=monthEl.value+'-'+String(d).padStart(2,'0');
+  var rec=data[key];
+  var st=rec?rec.status:'';
+  if(st==='Present')tp++;
+  if(st==='Absent')ta++;
+  if(rec&&rec.ot)to+=Number(rec.ot);
+  var div=document.createElement('div'); div.className='day';
+  var info=rec?(rec.owner||'')+' '+(rec.color||'')+' | '+(rec.place||'')+(rec.ot?' | OT '+rec.ot+'h':''):'';
+  div.innerHTML='<div><b>'+d+'</b><small>'+info+'</small></div><span class="tag '+(st==='Present'?'tp':st==='Absent'?'ta':'tn')+'">'+(st||'Not set')+'</span>';
+  div.onclick=(function(k){return function(){openForm(k)}})(key);
+  list.appendChild(div);
+ }
+ document.getElementById('tp').textContent=tp;
+ document.getElementById('ta').textContent=ta;
+ document.getElementById('to').textContent=to;
+}
+
+function openForm(key){
+ current=key;
+ var rec=data[key]||{};
+ document.getElementById('fdate').textContent=key;
+ document.getElementById('owner').value=rec.owner||'';
+ document.getElementById('color').value=rec.color||'';
+ document.getElementById('place').value=rec.place||'';
+ document.getElementById('ot').value=rec.ot||0;
+ photoData=rec.photo||'';
+ var p=document.getElementById('preview');
+ if(photoData){p.src=photoData;p.style.display='block'}else{p.style.display='none'}
+ document.getElementById('photo').value='';
+ document.getElementById('form').style.display='block';
+ window.scrollTo(0,document.body.scrollHeight);
+}
+
+function closeForm(){document.getElementById('form').style.display='none'}
+
+function save(status){
+ data[current]={
+  status:status,
+  owner:document.getElementById('owner').value,
+  color:document.getElementById('color').value,
+  place:document.getElementById('place').value,
+  ot:document.getElementById('ot').value,
+  photo:photoData
+ };
+ try{localStorage.setItem(KEY,JSON.stringify(data));}
+ catch(e){alert('Phone storage is full. Try a smaller photo.');}
+ closeForm(); render();
+}
+render();
+</script>
+</body>
+</html>
